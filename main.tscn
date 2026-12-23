@@ -230,7 +230,7 @@ script = ExtResource("1_0xm2m")
 sprite_frames = SubResource("SpriteFrames_7qqwn")
 animation = &"jump"
 autoplay = "ideal"
-frame_progress = 0.5863454
+frame_progress = 0.92333883
 
 [node name="Area2D" type="Area2D" parent="." unique_id=1544337770]
 
