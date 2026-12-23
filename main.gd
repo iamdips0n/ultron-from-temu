@@ -1,3 +1,5 @@
+# SpriteSheet From https://inmenus.itch.io/dog
+
 extends Node2D
 var speed = 150
 var direction = Vector2(1, 0)
@@ -10,6 +12,10 @@ var is_idling = false
 var is_dragging = false
 var drag_offset = Vector2()
 
+var is_sitting = false
+var press_pos = Vector2.ZERO
+var menu = PopupMenu.new()
+
 
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var area = $Area2D
@@ -19,6 +25,18 @@ func _ready():
 	animated_sprite.play("walk")
 	area.input_event.connect(_on_area_input)
 	animated_sprite.flip_h = direction.x > 0
+	
+	add_child(menu)
+	menu.add_item("Pet", 0)
+	menu.add_item("Sit", 1)
+	menu.add_item("Walk", 2)
+	menu.add_item("Jump", 3)
+	menu.add_separator()
+	menu.add_item("Quit", 4)
+	menu.id_pressed.connect(_on_menu_item)
+	
+	menu.reset_size()
+
 
 func _physics_process(delta: float) -> void:
 	if is_dragging:
@@ -35,6 +53,11 @@ func _physics_process(delta: float) -> void:
 			speed = 150
 			animated_sprite.play("walk")
 		return
+	
+	if is_sitting:
+		return
+	
+	
 	var window_position = Vector2(DisplayServer.window_get_position())
 	window_position += direction * speed * delta
 	print(window_position)
@@ -53,17 +76,74 @@ func _physics_process(delta: float) -> void:
 func maybe_idle():
 	if randf() < 0.3:
 		is_idling = true
-		idle_timer = randf_range(1.0, 3.0)
-		animated_sprite.play("ideal")
-		speed = 0
+		idle_timer = randf_range(1.5, 3.5)
+		if randi() % 2 == 0:
+			animated_sprite.play("ideal")
+		else:
+			animated_sprite.play("sit loop")
+
 
 
 func _on_area_input(_viewport, event, _shape_idx):
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if not (event is InputEventMouseButton):
+		return
+		
+	# Click Right and the Menu Opens, COOL!!!
+	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		menu.position = Vector2i(DisplayServer.mouse_get_position())
+		menu.popup()
+		return
+		
+	# Double Click and your pet jumps with joy <3
+	if event.button_index == MOUSE_BUTTON_LEFT and event.double_click:
+		is_dragging = false
+		is_sitting = false
+		is_idling = true
+		idle_timer = 0.8
+		animated_sprite.play("jump")
+		return	
+		
+	# Left Press to drag your pet accross your screen!
+	if event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			is_dragging = true
-			var mouse_pos = Vector2(DisplayServer.mouse_get_position())
-			var win_pos = Vector2(DisplayServer.window_get_position())
-			drag_offset = mouse_pos - win_pos
+			press_pos = Vector2(DisplayServer.mouse_get_position())
+			drag_offset = press_pos - Vector2(DisplayServer.window_get_position())
 		else:
 			is_dragging = false
+			var release_pos = Vector2(DisplayServer.mouse_get_position())
+			
+			# if the mouse moved a vey little, He understands it as a click!!
+			if press_pos.distance_to(release_pos) < 6:
+				is_idling = true
+				idle_timer = 1.0
+				animated_sprite.play("tame")
+
+
+func _on_menu_item(id):
+	if id == 0:
+		is_idling = true
+		idle_timer = 1.2
+		animated_sprite.play("tame")
+		
+	elif id == 1: #sit
+		is_sitting = true
+		is_idling = false
+		animated_sprite.play("sit")
+		await animated_sprite.animation_finished
+		if is_sitting:
+			animated_sprite.play("sit loop")
+			
+	elif id == 2: #walk
+		is_sitting = false
+		is_idling = false
+		animated_sprite.play("walk")
+	
+		
+	elif id == 3: #JumP
+		is_sitting = false
+		is_idling = true
+		idle_timer = 0.8
+		animated_sprite.play("jump")
+	elif  id == 4: #Quit
+		get_tree().quit()
