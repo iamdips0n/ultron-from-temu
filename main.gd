@@ -20,6 +20,11 @@ var menu = PopupMenu.new()
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var area = $Area2D
 
+@onready var sit = $SitSound
+@onready var bark = $BarkSound
+@onready var jump = $JumpSound
+var is_muted = false
+
 func _ready():
 	screen_size = Vector2(DisplayServer.screen_get_size())
 	animated_sprite.play("walk")
@@ -34,6 +39,7 @@ func _ready():
 	menu.add_separator()
 	menu.add_item("Quit", 4)
 	menu.id_pressed.connect(_on_menu_item)
+	menu.add_item("Mute", 5)
 	
 	menu.reset_size()
 
@@ -101,6 +107,7 @@ func _on_area_input(_viewport, event, _shape_idx):
 		is_idling = true
 		idle_timer = 0.8
 		animated_sprite.play("jump")
+		play_sound(jump)
 		return	
 		
 	# Left Press to drag your pet accross your screen!
@@ -118,6 +125,7 @@ func _on_area_input(_viewport, event, _shape_idx):
 				is_idling = true
 				idle_timer = 1.0
 				animated_sprite.play("tame")
+				play_sound(bark)
 
 
 func _on_menu_item(id):
@@ -125,11 +133,13 @@ func _on_menu_item(id):
 		is_idling = true
 		idle_timer = 1.2
 		animated_sprite.play("tame")
+		play_sound(bark)
 		
 	elif id == 1: #sit
 		is_sitting = true
 		is_idling = false
 		animated_sprite.play("sit")
+		play_sound(sit)
 		await animated_sprite.animation_finished
 		if is_sitting:
 			animated_sprite.play("sit loop")
@@ -145,5 +155,14 @@ func _on_menu_item(id):
 		is_idling = true
 		idle_timer = 0.8
 		animated_sprite.play("jump")
+		play_sound(jump)
 	elif  id == 4: #Quit
 		get_tree().quit()
+
+
+
+func play_sound(player):
+	if is_muted or player.stream == null:
+		return
+	player.pitch_scale = randf_range(0.92, 1.12)
+	player.play()

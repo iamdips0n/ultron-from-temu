@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" uid="uid://b1ogasa7i8xrj" path="res://main.gd" id="1_0xm2m"]
 [ext_resource type="Texture2D" uid="uid://u3sjtskbclw5" path="res://Dog_medium.png" id="2_h2yge"]
+[ext_resource type="AudioStream" uid="uid://ciai0ig0m6urp" path="res://mikeaveloo-soft_pop-538611.mp3" id="3_h2yge"]
+[ext_resource type="AudioStream" uid="uid://qlve1dbp3qpn" path="res://dragon-studio-cartoon-jump-463196.mp3" id="4_1bvp3"]
+[ext_resource type="AudioStream" uid="uid://d0g60pyh4v2yq" path="res://813120__qubodup__tiny-dog-bark.mp3" id="4_lquwl"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_1bvp3"]
 atlas = ExtResource("2_h2yge")
@@ -237,3 +240,12 @@ autoplay = "ideal"
 position = Vector2(1.3333335, -0.3333335)
 shape = SubResource("RectangleShape2D_ig7tw")
 metadata/_edit_group_ = true
+
+[node name="SitSound" type="AudioStreamPlayer" parent="." unique_id=1248253566]
+stream = ExtResource("3_h2yge")
+
+[node name="BarkSound" type="AudioStreamPlayer" parent="." unique_id=968162572]
+stream = ExtResource("4_lquwl")
+
+[node name="JumpSound" type="AudioStreamPlayer" parent="." unique_id=1350591619]
+stream = ExtResource("4_1bvp3")
