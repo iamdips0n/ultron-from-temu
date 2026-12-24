@@ -25,6 +25,9 @@ var menu = PopupMenu.new()
 @onready var jump = $JumpSound
 var is_muted = false
 
+var is_following = false
+var pet_size = 1.0
+
 func _ready():
 	screen_size = Vector2(DisplayServer.screen_get_size())
 	animated_sprite.play("walk")
@@ -40,6 +43,9 @@ func _ready():
 	menu.add_item("Quit", 4)
 	menu.id_pressed.connect(_on_menu_item)
 	menu.add_item("Mute", 5)
+	
+	pet_size = animated_sprite.scale.x
+	menu.add_item("Follow Me", 6)
 	
 	menu.reset_size()
 
@@ -65,6 +71,21 @@ func _physics_process(delta: float) -> void:
 	
 	
 	var window_position = Vector2(DisplayServer.window_get_position())
+	
+	if is_following:
+		var target = Vector2(DisplayServer.mouse_get_position()) - window_size / 2
+		var different = target - window_position
+		if different.length() > 40:
+			direction = different.normalized()
+			animated_sprite.flip_h = direction.x > 0
+			animated_sprite.play("walk")
+		else:
+			if animated_sprite.animation != "ideal":
+				animated_sprite.play("ideal")
+				play_sound(bark)
+			return
+		
+	
 	window_position += direction * speed * delta
 	print(window_position)
 	window_position.x = clamp(window_position.x, 0, screen_size.x - window_size.x)
@@ -98,6 +119,17 @@ func _on_area_input(_viewport, event, _shape_idx):
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		menu.position = Vector2i(DisplayServer.mouse_get_position())
 		menu.popup()
+		return
+		
+		#scroll to change size of pet!
+	if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		pet_size = clamp(pet_size + 0.1, 0.5, 6.0)
+		animated_sprite.scale = Vector2(pet_size, pet_size)
+		return
+		
+	if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		pet_size = clamp(pet_size - 0.1, 0.5, 6.0)
+		animated_sprite.scale = Vector2(pet_size, pet_size)
 		return
 		
 	# Double Click and your pet jumps with joy <3
@@ -158,6 +190,21 @@ func _on_menu_item(id):
 		play_sound(jump)
 	elif  id == 4: #Quit
 		get_tree().quit()
+		
+	elif id == 5: # Mute
+		is_muted = !is_muted
+		var idx  = menu.get_item_index(5)
+		menu.set_item_text(idx, "Unmute" if is_muted else "Mute")
+		
+	elif id == 6:
+		is_following = !is_following
+		is_sitting = false
+		is_idling = false
+		var idx = menu.get_item_index(6)
+		menu.set_item_text(idx, "Stop Following Me!" if is_following else "Follow Me")
+		if is_following:
+			animated_sprite.play("walk")
+		
 
 
 
