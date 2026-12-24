@@ -28,6 +28,13 @@ var is_muted = false
 var is_following = false
 var pet_size = 1.0
 
+var message = Label.new()
+var message_timer = 0.0
+
+var follow_messages = ["I am Here!", "Found You <3", "Hi There :) ", "Missed Me? :( "]
+var sit_messages = ["Taking a Rest...", "ComFy!", "Zzz Soon..", "Chilling Here"]
+var tame_messages = ["Dont Tickle Me! T-T", "Hush Hush Hush", "More Cuddles :) ", "Love You", "Dont You Have Any Work?"]
+
 func _ready():
 	screen_size = Vector2(DisplayServer.screen_get_size())
 	animated_sprite.play("walk")
@@ -48,9 +55,34 @@ func _ready():
 	menu.add_item("Follow Me", 6)
 	
 	menu.reset_size()
+	
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color.WHITE
+	style.set_corner_radius_all(7)
+	style.set_content_margin_all(6)
+	
+	message.add_theme_stylebox_override('normal', style)
+	message.add_theme_color_override("font_color", Color.BLACK)
+	message.add_theme_font_size_override("font_size", 11)
+	message.position = Vector2(10, 6)
+	message.size = Vector2(180, 0)
+	message.custom_minimum_size = Vector2(180, 0)
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD
+	message.visible = false
+
+	var ui = CanvasLayer.new()
+	add_child(ui)
+	ui.add_child(message)
 
 
 func _physics_process(delta: float) -> void:
+	
+	if message_timer > 0:
+		message_timer -= delta
+		if message_timer <= 0:
+			message.visible = false
+	
 	if is_dragging:
 		var mouse_pos = Vector2(DisplayServer.mouse_get_position())
 		var new_win_pos = mouse_pos - drag_offset
@@ -83,6 +115,7 @@ func _physics_process(delta: float) -> void:
 			if animated_sprite.animation != "ideal":
 				animated_sprite.play("ideal")
 				play_sound(bark)
+				say(follow_messages.pick_random())
 			return
 		
 	
@@ -158,6 +191,7 @@ func _on_area_input(_viewport, event, _shape_idx):
 				idle_timer = 1.0
 				animated_sprite.play("tame")
 				play_sound(bark)
+				say(tame_messages.pick_random())
 
 
 func _on_menu_item(id):
@@ -166,12 +200,14 @@ func _on_menu_item(id):
 		idle_timer = 1.2
 		animated_sprite.play("tame")
 		play_sound(bark)
+		say(tame_messages.pick_random())
 		
 	elif id == 1: #sit
 		is_sitting = true
 		is_idling = false
 		animated_sprite.play("sit")
 		play_sound(sit)
+		say(sit_messages.pick_random())
 		await animated_sprite.animation_finished
 		if is_sitting:
 			animated_sprite.play("sit loop")
@@ -213,3 +249,8 @@ func play_sound(player):
 		return
 	player.pitch_scale = randf_range(0.92, 1.12)
 	player.play()
+
+func say(text, duration = 2.0):
+	message.text = text
+	message.visible = true
+	message_timer = duration
