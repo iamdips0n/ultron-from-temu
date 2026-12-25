@@ -52,6 +52,7 @@ func _ready():
 	screen_size = Vector2(usable.size)
 	animated_sprite.play("walk")
 	area.input_event.connect(_on_area_input)
+	animated_sprite.frame_changed.connect(_on_frame_changed)
 	animated_sprite.flip_h = direction.x > 0
 	
 	add_child(menu)
@@ -162,7 +163,6 @@ func _physics_process(delta: float) -> void:
 		else:
 			if animated_sprite.animation != "ideal":
 				animated_sprite.play("ideal")
-				play_sound(bark)
 				say(follow_messages.pick_random())
 			return
 		
@@ -311,3 +311,8 @@ func say(text, duration = 2.0):
 	message.text = text
 	message.visible = true
 	message_timer = duration
+
+
+func _on_frame_changed():
+	if animated_sprite.animation == "ideal" and animated_sprite.frame == 0:
+		play_sound(bark)
