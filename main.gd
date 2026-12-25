@@ -34,9 +34,22 @@ var message_timer = 0.0
 var follow_messages = ["I am Here!", "Found You <3", "Hi There :) ", "Missed Me? :( "]
 var sit_messages = ["Taking a Rest...", "ComFy!", "Zzz Soon..", "Chilling Here"]
 var tame_messages = ["Dont Tickle Me! T-T", "Hush Hush Hush", "More Cuddles :) ", "Love You", "Dont You Have Any Work?"]
+var jump_messages = ["I will touch the moon!", "Want Me to Jump?", "Olympic Jumper...", "With Full Energy !!", "Love To play With You <3"]
+
+
+
+var last_mouse = Vector2()
+var velocity = Vector2()
+var gravity = 900.0
+var gravity_on = false
+var usable = Rect2i()
+var taskbar_y = 0
+
 
 func _ready():
-	screen_size = Vector2(DisplayServer.screen_get_size())
+	usable = DisplayServer.screen_get_usable_rect()
+	taskbar_y = usable.end.y
+	screen_size = Vector2(usable.size)
 	animated_sprite.play("walk")
 	area.input_event.connect(_on_area_input)
 	animated_sprite.flip_h = direction.x > 0
@@ -53,6 +66,7 @@ func _ready():
 	
 	pet_size = animated_sprite.scale.x
 	menu.add_item("Follow Me", 6)
+	menu.add_item("Gravity: OFF", 7)
 	
 	menu.reset_size()
 	
@@ -84,8 +98,10 @@ func _physics_process(delta: float) -> void:
 			message.visible = false
 	
 	if is_dragging:
-		var mouse_pos = Vector2(DisplayServer.mouse_get_position())
-		var new_win_pos = mouse_pos - drag_offset
+		var mouse = Vector2(DisplayServer.mouse_get_position())
+		velocity = (mouse - last_mouse) / max(delta, 0.001)
+		last_mouse = mouse
+		var new_win_pos = mouse - drag_offset
 		DisplayServer.window_set_position(Vector2i(new_win_pos))
 		return
 		
@@ -103,6 +119,38 @@ func _physics_process(delta: float) -> void:
 	
 	
 	var window_position = Vector2(DisplayServer.window_get_position())
+	
+	var floor_y = taskbar_y - window_size.y
+	
+	if gravity_on and not is_following and (window_position.y < floor_y or velocity.length() > 25):
+		velocity.y += gravity * delta
+		window_position += velocity * delta
+		velocity = velocity.lerp(Vector2.ZERO, 2 * delta)
+		
+		if window_position.x <= 0 or window_position.x >= screen_size.x - window_size.x:
+			window_position.x = clamp(window_position.x, 0, screen_size.x - window_size.x)
+			velocity.x *= -0.6
+			direction.x = 1 if velocity.x >= 0 else -1
+			animated_sprite.flip_h = direction.x > 0
+		if window_position.y >= floor_y:
+			window_position.y = floor_y
+			if abs(velocity.y) > 250:
+				velocity.y *= -0.4
+				play_sound(sit)
+			else:
+				velocity.y = 0
+				direction.y = 0
+				if direction.x == 0:
+					direction.x = 1
+				speed = 150
+				animated_sprite.play("walk")
+			velocity.x *= 0.85
+		DisplayServer.window_set_position(Vector2i(window_position))
+		return	
+	else:
+		velocity = Vector2.ZERO
+				
+	
 	
 	if is_following:
 		var target = Vector2(DisplayServer.mouse_get_position()) - window_size / 2
@@ -129,18 +177,15 @@ func _physics_process(delta: float) -> void:
 		direction.x *= -1
 		animated_sprite.flip_h = direction.x > 0
 		maybe_idle()
-	if window_position.y <= 0 or window_position.y >= screen_size.y - window_size.y:
+	if not gravity_on and (window_position.y <= 0 or window_position.y >= screen_size.y - window_size.y):
 		direction.y *= -1
 		maybe_idle()
 
 func maybe_idle():
-	if randf() < 0.3:
+	if randf() < 0.25:
 		is_idling = true
 		idle_timer = randf_range(1.5, 3.5)
-		if randi() % 2 == 0:
-			animated_sprite.play("ideal")
-		else:
-			animated_sprite.play("sit loop")
+		animated_sprite.play("ideal")
 
 
 
@@ -180,6 +225,8 @@ func _on_area_input(_viewport, event, _shape_idx):
 		if event.pressed:
 			is_dragging = true
 			press_pos = Vector2(DisplayServer.mouse_get_position())
+			last_mouse = press_pos
+			velocity = Vector2.ZERO
 			drag_offset = press_pos - Vector2(DisplayServer.window_get_position())
 		else:
 			is_dragging = false
@@ -224,6 +271,7 @@ func _on_menu_item(id):
 		idle_timer = 0.8
 		animated_sprite.play("jump")
 		play_sound(jump)
+		say(jump_messages.pick_random())
 	elif  id == 4: #Quit
 		get_tree().quit()
 		
@@ -240,7 +288,16 @@ func _on_menu_item(id):
 		menu.set_item_text(idx, "Stop Following Me!" if is_following else "Follow Me")
 		if is_following:
 			animated_sprite.play("walk")
-		
+	
+	elif id == 7:
+		gravity_on = !gravity_on
+		velocity = Vector2.ZERO
+		if gravity_on:
+			is_sitting = false
+			is_idling = false
+			animated_sprite.play("walk")
+		var idx = menu.get_item_index(7)
+		menu.set_item_text(idx, "Gravity: On" if gravity_on else "Gravity: Off")
 
 
 
