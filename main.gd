@@ -42,6 +42,9 @@ var last_mouse = Vector2()
 var velocity = Vector2()
 var gravity = 900.0
 var gravity_on = false
+
+var pet_count = 0
+
 var usable = Rect2i()
 var taskbar_y = 0
 
@@ -55,12 +58,14 @@ func _ready():
 	animated_sprite.frame_changed.connect(_on_frame_changed)
 	animated_sprite.flip_h = direction.x > 0
 	
+	# add menu items
 	add_child(menu)
 	menu.add_item("Pet", 0)
 	menu.add_item("Sit", 1)
 	menu.add_item("Walk", 2)
 	menu.add_item("Jump", 3)
 	menu.add_separator()
+	menu.add_item("Stats", 8)
 	menu.add_item("Quit", 4)
 	menu.id_pressed.connect(_on_menu_item)
 	menu.add_item("Mute", 5)
@@ -68,9 +73,13 @@ func _ready():
 	pet_size = animated_sprite.scale.x
 	menu.add_item("Follow Me", 6)
 	menu.add_item("Gravity: OFF", 7)
+	menu.content_scale_factor = 0.3    # Menu scale Factor
+	menu.add_theme_font_size_override("font_size", 11)
+	menu.add_theme_constant_override("v_separation", 2)
 	
 	menu.reset_size()
 	
+	#Message Style!!
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color.WHITE
 	style.set_corner_radius_all(7)
@@ -89,6 +98,8 @@ func _ready():
 	var ui = CanvasLayer.new()
 	add_child(ui)
 	ui.add_child(message)
+	
+	load_pet()
 
 
 func _physics_process(delta: float) -> void:
@@ -97,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		message_timer -= delta
 		if message_timer <= 0:
 			message.visible = false
-	
+	# Drag the Husky Over Your Desktop
 	if is_dragging:
 		var mouse = Vector2(DisplayServer.mouse_get_position())
 		velocity = (mouse - last_mouse) / max(delta, 0.001)
@@ -122,7 +133,7 @@ func _physics_process(delta: float) -> void:
 	var window_position = Vector2(DisplayServer.window_get_position())
 	
 	var floor_y = taskbar_y - window_size.y
-	
+	# Gravity and follow Settings!
 	if gravity_on and not is_following and (window_position.y < floor_y or velocity.length() > 25):
 		velocity.y += gravity * delta
 		window_position += velocity * delta
@@ -195,19 +206,20 @@ func _on_area_input(_viewport, event, _shape_idx):
 		
 	# Click Right and the Menu Opens, COOL!!!
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		menu.position = Vector2i(DisplayServer.mouse_get_position())
-		menu.popup()
+		menu.popup(Rect2i(DisplayServer.mouse_get_position(), Vector2i.ZERO))
 		return
 		
 		#scroll to change size of pet!
 	if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-		pet_size = clamp(pet_size + 0.1, 0.5, 6.0)
+		pet_size = clamp(pet_size + 0.1, 0.5, 1.3)
 		animated_sprite.scale = Vector2(pet_size, pet_size)
+		save_pet()
 		return
 		
 	if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		pet_size = clamp(pet_size - 0.1, 0.5, 6.0)
+		pet_size = clamp(pet_size - 0.1, 0.5, 1.3)
 		animated_sprite.scale = Vector2(pet_size, pet_size)
+		save_pet()
 		return
 		
 	# Double Click and your pet jumps with joy <3
@@ -237,15 +249,19 @@ func _on_area_input(_viewport, event, _shape_idx):
 				is_idling = true
 				idle_timer = 1.0
 				animated_sprite.play("tame")
+				pet_count += 1
+				save_pet()
 				play_sound(bark)
 				say(tame_messages.pick_random())
 
 
 func _on_menu_item(id):
-	if id == 0:
+	if id == 0: #Tame or Pet husky
 		is_idling = true
 		idle_timer = 1.2
 		animated_sprite.play("tame")
+		pet_count += 1
+		save_pet()
 		play_sound(bark)
 		say(tame_messages.pick_random())
 		
@@ -262,6 +278,12 @@ func _on_menu_item(id):
 	elif id == 2: #walk
 		is_sitting = false
 		is_idling = false
+		is_following = false
+		speed = 150
+		if direction.x == 0:
+			direction.x = 1
+		var idx = menu.get_item_index(6)
+		menu.set_item_text(idx, "Follow Me")
 		animated_sprite.play("walk")
 	
 		
@@ -273,14 +295,16 @@ func _on_menu_item(id):
 		play_sound(jump)
 		say(jump_messages.pick_random())
 	elif  id == 4: #Quit
+		save_pet()
 		get_tree().quit()
 		
 	elif id == 5: # Mute
 		is_muted = !is_muted
 		var idx  = menu.get_item_index(5)
 		menu.set_item_text(idx, "Unmute" if is_muted else "Mute")
+		save_pet()
 		
-	elif id == 6:
+	elif id == 6: # Folow The Mouse
 		is_following = !is_following
 		is_sitting = false
 		is_idling = false
@@ -289,7 +313,7 @@ func _on_menu_item(id):
 		if is_following:
 			animated_sprite.play("walk")
 	
-	elif id == 7:
+	elif id == 7: #gravity (ON/OFF)
 		gravity_on = !gravity_on
 		velocity = Vector2.ZERO
 		if gravity_on:
@@ -298,21 +322,53 @@ func _on_menu_item(id):
 			animated_sprite.play("walk")
 		var idx = menu.get_item_index(7)
 		menu.set_item_text(idx, "Gravity: On" if gravity_on else "Gravity: Off")
+		save_pet()
+		
+	elif id == 8: # Stats
+		say("Pets: " + str(pet_count) + " | Size: " + str(snapped(pet_size, 0.1)))
 
 
 
+# Play SFX
 func play_sound(player):
 	if is_muted or player.stream == null:
 		return
 	player.pitch_scale = randf_range(0.92, 1.12)
 	player.play()
 
+#Display The Message Over Pet
 func say(text, duration = 2.0):
 	message.text = text
 	message.visible = true
 	message_timer = duration
 
-
+# Make my husky bark in ideal position, like play the sound!!
 func _on_frame_changed():
 	if animated_sprite.animation == "ideal" and animated_sprite.frame == 0:
 		play_sound(bark)
+
+# To save and Load !!
+func save_pet():
+	var config = ConfigFile.new()
+	config.set_value("pet", "pet_count", pet_count)
+	config.set_value("pet", "pet_size", pet_size)
+	config.set_value("pet", "is_muted", is_muted)
+	config.set_value("pet", "gravity_on", gravity_on)
+	config.save("user://pet.cfg")
+	
+
+func load_pet():
+	var config = ConfigFile.new()
+	if config.load("user://pet.cfg") == OK:
+		pet_count = config.get_value("pet", "pet_count", 0)
+		pet_size = config.get_value("pet", "pet_size", pet_size)
+		is_muted = config.get_value("pet", "is_muted", is_muted)
+		gravity_on = config.get_value("pet", "gravity_on", false)
+		
+		
+		pet_size = clamp(pet_size, 0.5, 1.3)
+		animated_sprite.scale = Vector2(pet_size, pet_size)
+		var mute_idx = menu.get_item_index(5)
+		menu.set_item_text(mute_idx, "Unmute" if is_muted else "Mute")
+		var grav_idx = menu.get_item_index(7)
+		menu.set_item_text(grav_idx, "Gravity: On" if gravity_on else "Gravity: Off")
